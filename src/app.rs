@@ -114,6 +114,8 @@ pub fn run(args: ListenArgs) -> ExitCode {
     listeners::assetto_corsa::spawn(args.ac_port, tx);
 
     let led_count = args.leds;
+    let blink = Duration::from_millis(args.blink_ms);
+    let blink_epoch = Instant::now();
     let verbose = args.verbose;
 
     // Only do the in-place `\r` rewrite when stdout is a real TTY. Piped
@@ -197,7 +199,12 @@ pub fn run(args: ListenArgs) -> ExitCode {
         last_packet_at = Some(Instant::now());
         packets_since_status += 1;
 
-        let bitmask = rpm_to_bitmask(&update.engine, led_count);
+        let bitmask = apply_blink(
+            rpm_to_bitmask(&update.engine, led_count),
+            led_count,
+            blink,
+            blink_epoch.elapsed(),
+        );
         if Some(bitmask) != last_bitmask {
             wheel = try_write(wheel.take(), bitmask, led_count, &mut last_reconnect);
             last_bitmask = Some(bitmask);
@@ -329,6 +336,26 @@ fn led_bar(bitmask: u32, led_count: usize) -> String {
         .collect()
 }
 
+/// Bitmask with every LED lit.
+fn full_mask(led_count: usize) -> u32 {
+    if led_count >= 32 {
+        u32::MAX
+    } else {
+        (1u32 << led_count) - 1
+    }
+}
+
+/// When the bar is full (at the limiter), alternate between all-on and
+/// all-off every `half_period`. `elapsed` is time since a fixed epoch, so
+/// the phase advances as telemetry packets keep arriving.
+fn apply_blink(bitmask: u32, led_count: usize, half_period: Duration, elapsed: Duration) -> u32 {
+    if half_period.is_zero() || led_count == 0 || bitmask != full_mask(led_count) {
+        return bitmask;
+    }
+    let phase = elapsed.as_millis() / half_period.as_millis();
+    if phase % 2 == 0 { bitmask } else { 0 }
+}
+
 fn rpm_to_bitmask(engine: &EngineState, led_count: usize) -> u32 {
     if engine.rpm_redline <= engine.rpm_idle || led_count == 0 {
         return 0;
@@ -367,6 +394,21 @@ mod tests {
     #[test]
     fn at_redline_lights_everything() {
         assert_eq!(rpm_to_bitmask(&engine(6500), 10), 0x3FF);
+    }
+
+    #[test]
+    fn blink_alternates_only_when_full() {
+        let hp = Duration::from_millis(100);
+        assert_eq!(apply_blink(0x3FF, 10, hp, Duration::from_millis(50)), 0x3FF);
+        assert_eq!(apply_blink(0x3FF, 10, hp, Duration::from_millis(150)), 0);
+        assert_eq!(
+            apply_blink(0x1FF, 10, hp, Duration::from_millis(150)),
+            0x1FF
+        );
+        assert_eq!(
+            apply_blink(0x3FF, 10, Duration::ZERO, Duration::from_millis(150)),
+            0x3FF
+        );
     }
 
     #[test]
