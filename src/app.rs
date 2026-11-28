@@ -353,7 +353,7 @@ fn apply_blink(bitmask: u32, led_count: usize, half_period: Duration, elapsed: D
         return bitmask;
     }
     let phase = elapsed.as_millis() / half_period.as_millis();
-    if phase % 2 == 0 { bitmask } else { 0 }
+    if phase.is_multiple_of(2) { bitmask } else { 0 }
 }
 
 fn rpm_to_bitmask(engine: &EngineState, led_count: usize) -> u32 {

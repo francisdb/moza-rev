@@ -94,8 +94,6 @@ pub struct Moza {
 }
 
 impl Moza {
-    /// The device id frames should be addressed to. Modern wheels: 0x17 (the
-    /// wheel itself). Legacy R3/R5: 0x13 (the base, which proxies to the wheel).
     /// Write a raw setting frame (group, device, cmd, payload). For diagnostics.
     pub fn write_raw(
         &mut self,
@@ -107,6 +105,8 @@ impl Moza {
         self.write_frame(&build_frame(group, device, cmd_id, payload))
     }
 
+    /// The device id frames should be addressed to. Modern wheels: 0x17 (the
+    /// wheel itself). Legacy R3/R5: 0x13 (the base, which proxies to the wheel).
     fn device_id(&self) -> u8 {
         match self.protocol {
             Protocol::Modern => DEVICE_WHEEL,
