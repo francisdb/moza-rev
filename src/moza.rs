@@ -96,6 +96,17 @@ pub struct Moza {
 impl Moza {
     /// The device id frames should be addressed to. Modern wheels: 0x17 (the
     /// wheel itself). Legacy R3/R5: 0x13 (the base, which proxies to the wheel).
+    /// Write a raw setting frame (group, device, cmd, payload). For diagnostics.
+    pub fn write_raw(
+        &mut self,
+        group: u8,
+        device: u8,
+        cmd_id: &[u8],
+        payload: &[u8],
+    ) -> io::Result<()> {
+        self.write_frame(&build_frame(group, device, cmd_id, payload))
+    }
+
     fn device_id(&self) -> u8 {
         match self.protocol {
             Protocol::Modern => DEVICE_WHEEL,
@@ -127,6 +138,16 @@ impl Moza {
             // does this via group 0x40 / device 0x13 / cmd 0x04 / value 1.
             moza.write_frame(&build_frame(
                 GROUP_BASE_SETTING_WRITE,
+                DEVICE_BASE,
+                &[0x04],
+                &[ES_INDICATOR_MODE_TELEMETRY],
+            ))?;
+            // The frame above uses group 0x40, which is the *read* group, so an
+            // R3 + ES ignores it and stays in "always on" (mode 3). Writing with
+            // group 0x3F (write) to the base (0x13), which proxies to the ES wheel,
+            // switches it to telemetry mode. Verified on R3 + ES.
+            moza.write_frame(&build_frame(
+                GROUP_WHEEL_WRITE,
                 DEVICE_BASE,
                 &[0x04],
                 &[ES_INDICATOR_MODE_TELEMETRY],
