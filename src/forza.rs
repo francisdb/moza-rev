@@ -78,6 +78,21 @@ impl Header {
     }
 }
 
+/// Driver inputs from the Dash part of the packet: `(accel, gear)`, where
+/// accel is 0..=255 and gear is 0 = reverse, 1.. = forward gears.
+/// The offsets depend on the variant: Horizon packets (FH4 / FH5 / FH6,
+/// 324 bytes) carry 12 extra bytes before the Dash block, so their inputs
+/// sit 12 bytes later than in Motorsport's (FM7 311, FM-2023 331).
+/// `None` for Sled packets, which have no inputs.
+pub fn inputs(buf: &[u8]) -> Option<(u8, u8)> {
+    let (accel, gear) = match buf.len() {
+        324 => (315, 319),
+        311 | 331 => (303, 307),
+        _ => return None,
+    };
+    Some((buf[accel], buf[gear]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
