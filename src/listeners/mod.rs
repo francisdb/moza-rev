@@ -50,8 +50,8 @@ pub enum GameId {
     Ams2,
     /// Assetto Corsa 1 - handshake-based UDP, adaptive redline.
     AssettoCorsa,
-    /// Forza Data Out (FM7 / FH4 / FH5). RPM, redline and idle are all
-    /// in-protocol so no adaptive tracking is needed.
+    /// Forza Data Out (FM7 / FH4 / FH5 / FH6). RPM, max and idle are
+    /// in-protocol; the bar's top tracks the observed rev limiter.
     Forza,
 }
 
