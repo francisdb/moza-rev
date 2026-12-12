@@ -78,6 +78,11 @@ pub struct ListenArgs {
     #[arg(short, long, default_value_t = DEFAULT_LED_COUNT, value_name = "N")]
     pub leds: usize,
 
+    /// Flash the whole bar when it is full (at the rev limit). Half-period in
+    /// milliseconds; 0 disables flashing.
+    #[arg(long, default_value_t = 100, value_name = "MS")]
+    pub blink_ms: u64,
+
     /// Force a specific Moza wire protocol (default: autodetected from USB id).
     #[arg(long, value_enum, value_name = "PROTOCOL")]
     pub protocol: Option<ProtocolArg>,
