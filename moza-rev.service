@@ -5,7 +5,7 @@ After=multi-user.target
 [Service]
 Type=simple
 User=@USER@
-Group=dialout
+Group=@GROUP@
 ExecStart=/usr/local/bin/moza-rev
 KillSignal=SIGINT
 Restart=on-failure

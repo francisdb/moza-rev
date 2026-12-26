@@ -2,11 +2,22 @@
 
 Drive a Moza Racing wheel's RPM LED bar from game telemetry. Linux-native, no SimHub required.
 
-## Quick start
+## Quick start (Fedora/Ubuntu)
 
 ```sh
 sudo dnf install systemd-devel        # Fedora — or `apt install libudev-dev` on Debian/Ubuntu
 sudo usermod -aG dialout $USER        # serial-port access; re-login after
+cargo build --release
+cargo run --release -- configure      # detect installed games, offer to enable telemetry
+cargo run --release                   # drive the LEDs
+```
+
+`configure` scans for installed Steam games and proposes the right per-game telemetry edits. It is read-only by default — every change requires a `y/N` confirmation and writes a `.bak` next to the original file.
+
+## Quick start (Arch/CachyOS)
+
+```sh
+sudo usermod -aG uucp $USER        # serial-port access; re-login after
 cargo build --release
 cargo run --release -- configure      # detect installed games, offer to enable telemetry
 cargo run --release                   # drive the LEDs
@@ -141,7 +152,7 @@ Useful flags:
 
 ## Run as a systemd service
 
-Two helper scripts handle install / uninstall of a system-level systemd unit. The unit runs as your normal user (not root) under group `dialout` so it can open `/dev/ttyACM*` without escalation.
+Two helper scripts handle install / uninstall of a system-level systemd unit. The unit runs as your normal user (not root) under group `dialout` (or 'uucp' on arch-based distros) so it can open `/dev/ttyACM*` without escalation.
 
 ```sh
 ./install.sh                    # build release, install binary + service, enable + start
