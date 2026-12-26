@@ -13,7 +13,7 @@ if ! command -v cargo &>/dev/null; then
 fi
 
 # Detect target user — if invoked via sudo, use the original caller. The
-# service runs as a normal user (with serial access via the dialout group),
+# service runs as a normal user (with serial access via the serial group),
 # not as root.
 TARGET_USER="${SUDO_USER:-$USER}"
 if [ "$TARGET_USER" = "root" ]; then
@@ -22,11 +22,21 @@ if [ "$TARGET_USER" = "root" ]; then
     exit 1
 fi
 
-# Verify user is in dialout group (needed for /dev/ttyACM* access). Warn but
-# don't bail — user may have arranged access via a different group / udev rule.
-if ! id -nG "$TARGET_USER" | grep -qw dialout; then
-    echo "Warning: user '$TARGET_USER' is not in the 'dialout' group."
-    echo "         Add with: sudo usermod -aG dialout $TARGET_USER  (then re-login)"
+# Detect serial group (Arch/CachyOS uses uucp; Debian/Ubuntu/Fedora use dialout).
+SERIAL_GROUP=""
+for g in uucp dialout; do
+    if getent group "$g" &>/dev/null; then
+        SERIAL_GROUP="$g"
+        break
+    fi
+done
+
+if [ -z "$SERIAL_GROUP" ]; then
+    echo "Warning: neither 'uucp' nor 'dialout' group exists; falling back to 'dialout'."
+    SERIAL_GROUP="dialout"
+elif ! id -nG "$TARGET_USER" | grep -qwE 'dialout|uucp'; then
+    echo "Warning: user '$TARGET_USER' is not in 'uucp' or 'dialout'."
+    echo "         Add with: sudo usermod -aG $SERIAL_GROUP $TARGET_USER  (then re-login)"
 fi
 
 # Build as current user (before sudo)
@@ -48,11 +58,11 @@ $NEED_SUDO systemctl stop "$SERVICE_NAME" 2>/dev/null || true
 echo "Installing binary to $INSTALL_DIR..."
 $NEED_SUDO install -m 0755 "$SCRIPT_DIR/target/release/$SERVICE_NAME" "$INSTALL_DIR/$SERVICE_NAME"
 
-# Render service file (substitute @USER@) and install. Using a here-pipeline
-# rather than touching the source tree means the committed unit stays a
-# template and you can re-run install.sh with a different user trivially.
-echo "Installing systemd service (User=$TARGET_USER)..."
-sed "s/@USER@/$TARGET_USER/" "$SCRIPT_DIR/$SERVICE_NAME.service" \
+# Render service file (substitute @USER@ and @GROUP@) and install. Using a
+# here-pipeline rather than touching the source tree means the committed unit
+# stays a template and you can re-run install.sh with a different user trivially.
+echo "Installing systemd service (User=$TARGET_USER, Group=$SERIAL_GROUP)..."
+sed -e "s/@USER@/$TARGET_USER/" -e "s/@GROUP@/$SERIAL_GROUP/" "$SCRIPT_DIR/$SERVICE_NAME.service" \
     | $NEED_SUDO tee "$SERVICE_DIR/$SERVICE_NAME.service" > /dev/null
 
 $NEED_SUDO systemctl daemon-reload
